@@ -1,5 +1,7 @@
 export type PlayMode = 'pass-and-play' | 'live-room';
 
+export type ThemeMode = 'system' | 'light' | 'dark';
+
 export type GamePhase =
   | 'SETUP'
   | 'TURN_P1'
@@ -99,6 +101,7 @@ export interface GameConfig {
   selectedCategoryIds: string[];
   customCategories: CategorySpec[];
   soundEnabled: boolean;
+  themeMode: ThemeMode;
 }
 
 export interface LiveRoomPlayerPublic {

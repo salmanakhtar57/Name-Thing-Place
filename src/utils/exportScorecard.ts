@@ -35,8 +35,43 @@ export function downloadScorecardPng(
   roundLetter: string,
   playerNames: [string, string],
   summary: ScorecardSummary,
-  durationSec = 60
+  durationSec = 60,
+  isDark = false
 ): void {
+  const palette = isDark
+    ? {
+        canvas: '#121417',
+        surface: '#191C20',
+        border: '#292E36',
+        divider: '#292E36',
+        ink: '#F1F2F4',
+        slateInk: '#B2B8C0',
+        slateSoft: '#7F8791',
+        tileFill: '#1B241F',
+        tileBorder: '#2F4036',
+        sageText: '#8EB49D',
+        stoneText: '#CBB08A',
+        stoneBg: '#231F19',
+        stoneBorder: '#3D3428',
+        clayText: '#D49494',
+      }
+    : {
+        canvas: '#F8F7F4',
+        surface: '#FFFFFF',
+        border: '#DADCE0',
+        divider: '#E6E8EB',
+        ink: '#1C1E21',
+        slateInk: '#5A626A',
+        slateSoft: '#858D95',
+        tileFill: '#EEF2EF',
+        tileBorder: '#C5D3CA',
+        sageText: '#4B6355',
+        stoneText: '#8B7355',
+        stoneBg: '#F6F3EE',
+        stoneBorder: '#DDD3C5',
+        clayText: '#8A5A5A',
+      };
+
   const rowHeight = 90;
   const pad = 48;
   const hasHighlight = Boolean(summary.highlightNote);
@@ -55,13 +90,13 @@ export function downloadScorecardPng(
 
   ctx.scale(dpr, dpr);
 
-  // Off-white paper canvas
-  ctx.fillStyle = '#F8F7F4';
+  // Paper canvas
+  ctx.fillStyle = palette.canvas;
   ctx.fillRect(0, 0, width, height);
 
   // Tight Poster Card Frame
-  ctx.fillStyle = '#FFFFFF';
-  ctx.strokeStyle = '#DADCE0';
+  ctx.fillStyle = palette.surface;
+  ctx.strokeStyle = palette.border;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.roundRect(pad, pad, width - pad * 2, height - pad * 2, 16);
@@ -72,20 +107,20 @@ export function downloadScorecardPng(
   const innerRight = width - pad - 44;
 
   // Top label
-  ctx.fillStyle = '#5A626A';
+  ctx.fillStyle = palette.slateInk;
   ctx.font = '500 15px "DM Sans", system-ui, sans-serif';
   ctx.fillText('Name, Place, Animal, Thing & Tech', innerLeft, pad + 50);
 
   // Oversized letter stamp
-  ctx.fillStyle = '#EEF2EF';
-  ctx.strokeStyle = '#C5D3CA';
+  ctx.fillStyle = palette.tileFill;
+  ctx.strokeStyle = palette.tileBorder;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.roundRect(innerRight - 82, pad + 32, 82, 82, 12);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = '#1C1E21';
+  ctx.fillStyle = palette.ink;
   ctx.font = '800 44px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -94,7 +129,7 @@ export function downloadScorecardPng(
   // Verdict Headline
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#1C1E21';
+  ctx.fillStyle = palette.ink;
   ctx.font = '700 32px "Plus Jakarta Sans", system-ui, sans-serif';
   const headline =
     summary.winner === 'tie'
@@ -109,7 +144,7 @@ export function downloadScorecardPng(
   const p1X = innerLeft + colCatWidth;
   const p2X = p1X + colPlayerWidth;
 
-  ctx.strokeStyle = '#E6E8EB';
+  ctx.strokeStyle = palette.divider;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(innerLeft, duelY);
@@ -117,10 +152,10 @@ export function downloadScorecardPng(
   ctx.stroke();
 
   // P1 Summary
-  ctx.fillStyle = '#1C1E21';
+  ctx.fillStyle = palette.ink;
   ctx.font = '700 20px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.fillText(`${playerNames[0]} · ${summary.p1Total} pts`, p1X, duelY + 34);
-  ctx.fillStyle = '#4B6355';
+  ctx.fillStyle = palette.sageText;
   ctx.font = '600 14px "DM Sans", system-ui, sans-serif';
   ctx.fillText(
     `${summary.p1Title.title} — ${summary.p1Title.detail}`,
@@ -130,10 +165,10 @@ export function downloadScorecardPng(
   );
 
   // P2 Summary
-  ctx.fillStyle = '#1C1E21';
+  ctx.fillStyle = palette.ink;
   ctx.font = '700 20px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.fillText(`${playerNames[1]} · ${summary.p2Total} pts`, p2X, duelY + 34);
-  ctx.fillStyle = '#4B6355';
+  ctx.fillStyle = palette.sageText;
   ctx.font = '600 14px "DM Sans", system-ui, sans-serif';
   ctx.fillText(
     `${summary.p2Title.title} — ${summary.p2Title.detail}`,
@@ -146,15 +181,15 @@ export function downloadScorecardPng(
   let rowStartY = duelY + 86;
   if (summary.highlightNote) {
     const bandY = duelY + 76;
-    ctx.fillStyle = '#F6F3EE';
-    ctx.strokeStyle = '#DDD3C5';
+    ctx.fillStyle = palette.stoneBg;
+    ctx.strokeStyle = palette.stoneBorder;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.roundRect(innerLeft, bandY, innerRight - innerLeft, 36, 8);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#6E5A41';
+    ctx.fillStyle = palette.stoneText;
     ctx.font = '600 14px "DM Sans", system-ui, sans-serif';
     ctx.fillText(
       summary.highlightNote,
@@ -166,37 +201,37 @@ export function downloadScorecardPng(
   }
 
   const statusColor = (status: AnswerStatus): string => {
-    if (status === 'unique') return '#4B6355';
-    if (status === 'shared') return '#8B7355';
-    return '#8A5A5A';
+    if (status === 'unique') return palette.sageText;
+    if (status === 'shared') return palette.stoneText;
+    return palette.clayText;
   };
 
   summary.rows.forEach((row, idx) => {
     const y = rowStartY + idx * rowHeight;
 
-    ctx.strokeStyle = '#E6E8EB';
+    ctx.strokeStyle = palette.divider;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(innerLeft, y);
     ctx.lineTo(innerRight, y);
     ctx.stroke();
 
-    ctx.fillStyle = '#858D95';
+    ctx.fillStyle = palette.slateSoft;
     ctx.font = '500 12px "JetBrains Mono", monospace';
     ctx.fillText(row.category.indexLabel, innerLeft, y + 31);
 
-    ctx.fillStyle = '#1C1E21';
+    ctx.fillStyle = palette.ink;
     ctx.font = '600 18px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.fillText(row.category.title, innerLeft, y + 55, colCatWidth - 18);
 
     if (row.isSameBrain) {
-      ctx.fillStyle = '#8B7355';
+      ctx.fillStyle = palette.stoneText;
       ctx.font = '600 12px "DM Sans", system-ui, sans-serif';
       ctx.fillText('Same Brain', innerLeft, y + 75);
     }
 
     // P1
-    ctx.fillStyle = row.p1.isBlank ? '#858D95' : '#1C1E21';
+    ctx.fillStyle = row.p1.isBlank ? palette.slateSoft : palette.ink;
     ctx.font = '500 19px "DM Sans", system-ui, sans-serif';
     ctx.fillText(
       row.p1.isBlank ? 'No answer' : row.p1.raw,
@@ -210,7 +245,7 @@ export function downloadScorecardPng(
     ctx.fillText(formatStatusLabel(row.p1.effectiveStatus), p1X, y + 63);
 
     // P2
-    ctx.fillStyle = row.p2.isBlank ? '#858D95' : '#1C1E21';
+    ctx.fillStyle = row.p2.isBlank ? palette.slateSoft : palette.ink;
     ctx.font = '500 19px "DM Sans", system-ui, sans-serif';
     ctx.fillText(
       row.p2.isBlank ? 'No answer' : row.p2.raw,
@@ -225,7 +260,7 @@ export function downloadScorecardPng(
   });
 
   // Poster Footer Stamp
-  ctx.fillStyle = '#858D95';
+  ctx.fillStyle = palette.slateSoft;
   ctx.font = '400 13px "DM Sans", system-ui, sans-serif';
   ctx.fillText(
     `Letter ${roundLetter} · ${durationSec}s · Unique +10 · Shared +5 · Invalid 0`,

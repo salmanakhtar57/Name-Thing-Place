@@ -23,6 +23,7 @@ import {
   resolveActiveCategories,
 } from '../utils/scoring';
 import { LetterTile } from './LetterTile';
+import { ThemeToggle } from './ThemeToggle';
 
 interface SetupViewProps {
   config: GameConfig;
@@ -190,27 +191,35 @@ export function SetupView({
   return (
     <div className="min-h-screen flex flex-col justify-between px-5 sm:px-8 py-6 sm:py-8 max-w-5xl mx-auto">
       {/* Minimal Header */}
-      <header className="flex items-center justify-between gap-6 pb-5 border-b border-[var(--color-hairline)]">
-        <span className="font-[family-name:var(--font-display)] font-semibold text-base sm:text-lg tracking-tight text-[var(--color-ink)] whitespace-nowrap shrink-0">
+      <header className="flex items-center justify-between gap-4 pb-5 border-b border-[var(--color-hairline)]">
+        <span className="font-[family-name:var(--font-display)] font-semibold text-base sm:text-lg tracking-tight text-[var(--color-ink)] whitespace-nowrap truncate">
           Name, Place, Animal, Thing &amp; Tech
         </span>
-        <button
-          type="button"
-          onClick={() =>
-            onUpdateConfig({ ...config, soundEnabled: !config.soundEnabled })
-          }
-          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-[var(--color-slate-ink)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-muted)] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-sage)]"
-          aria-label={
-            config.soundEnabled ? 'Mute sound effects' : 'Enable sound effects'
-          }
-        >
-          {config.soundEnabled ? (
-            <Volume2 className="w-4 h-4" aria-hidden="true" />
-          ) : (
-            <VolumeX className="w-4 h-4" aria-hidden="true" />
-          )}
-          <span>{config.soundEnabled ? 'Sound On' : 'Muted'}</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <ThemeToggle
+            themeMode={config.themeMode}
+            onChange={(themeMode) => onUpdateConfig({ ...config, themeMode })}
+          />
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateConfig({ ...config, soundEnabled: !config.soundEnabled })
+            }
+            className="inline-flex items-center gap-2 px-2.5 sm:px-3 py-2 rounded-lg text-sm text-[var(--color-slate-ink)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-muted)] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-sage)]"
+            aria-label={
+              config.soundEnabled ? 'Mute sound effects' : 'Enable sound effects'
+            }
+          >
+            {config.soundEnabled ? (
+              <Volume2 className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <VolumeX className="w-4 h-4" aria-hidden="true" />
+            )}
+            <span className="hidden sm:inline">
+              {config.soundEnabled ? 'Sound On' : 'Muted'}
+            </span>
+          </button>
+        </div>
       </header>
 
       {/* Main Editorial Hero + Unified Setup Sheet */}
@@ -271,7 +280,7 @@ export function SetupView({
               >
                 <div className="text-sm font-semibold flex items-center gap-2">
                   <Users
-                    className="w-4 h-4 text-[var(--color-sage)] shrink-0"
+                    className="w-4 h-4 text-[var(--color-sage-text)] shrink-0"
                     aria-hidden="true"
                   />
                   <span>Same Time · 2 Devices</span>
@@ -523,7 +532,7 @@ export function SetupView({
                           <button
                             type="button"
                             onClick={handleResetCategories}
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-sage-hover)] hover:underline cursor-pointer"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-sage-text)] hover:underline cursor-pointer"
                           >
                             <RotateCcw className="w-3 h-3" aria-hidden="true" />
                             <span>Reset Default 5</span>
@@ -550,7 +559,7 @@ export function SetupView({
                             >
                               {selected && (
                                 <Check
-                                  className="w-3.5 h-3.5 text-[var(--color-sage)] shrink-0"
+                                  className="w-3.5 h-3.5 text-[var(--color-sage-text)] shrink-0"
                                   aria-hidden="true"
                                 />
                               )}

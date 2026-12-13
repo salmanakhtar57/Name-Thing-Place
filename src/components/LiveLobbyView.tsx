@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { ArrowRight, Check, Copy, LogOut, UserCheck, Users } from 'lucide-react';
-import type { LiveRoomState } from '../types/game';
+import type { LiveRoomState, ThemeMode } from '../types/game';
+import { ThemeToggle } from './ThemeToggle';
 
 interface LiveLobbyViewProps {
   room: LiveRoomState;
   errorMessage: string | null;
+  themeMode: ThemeMode;
+  onChangeThemeMode: (mode: ThemeMode) => void;
   onStartRound: () => void;
   onLeaveRoom: () => void;
 }
@@ -12,6 +15,8 @@ interface LiveLobbyViewProps {
 export function LiveLobbyView({
   room,
   errorMessage,
+  themeMode,
+  onChangeThemeMode,
   onStartRound,
   onLeaveRoom,
 }: LiveLobbyViewProps) {
@@ -50,18 +55,21 @@ export function LiveLobbyView({
 
   return (
     <div className="min-h-screen flex flex-col justify-between px-5 sm:px-8 py-6 sm:py-8 max-w-5xl mx-auto">
-      <header className="flex items-center justify-between gap-6 pb-5 border-b border-[var(--color-hairline)]">
-        <span className="font-[family-name:var(--font-display)] font-semibold text-base sm:text-lg tracking-tight text-[var(--color-ink)] whitespace-nowrap">
+      <header className="flex items-center justify-between gap-4 pb-5 border-b border-[var(--color-hairline)]">
+        <span className="font-[family-name:var(--font-display)] font-semibold text-base sm:text-lg tracking-tight text-[var(--color-ink)] whitespace-nowrap truncate">
           Name, Place, Animal, Thing &amp; Tech
         </span>
-        <button
-          type="button"
-          onClick={onLeaveRoom}
-          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-[var(--color-slate-ink)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-muted)] transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-sage)]"
-        >
-          <LogOut className="w-4 h-4" aria-hidden="true" />
-          <span>Leave Room</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <ThemeToggle themeMode={themeMode} onChange={onChangeThemeMode} />
+          <button
+            type="button"
+            onClick={onLeaveRoom}
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-[var(--color-slate-ink)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-muted)] transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-sage)]"
+          >
+            <LogOut className="w-4 h-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Leave Room</span>
+          </button>
+        </div>
       </header>
 
       <main className="my-auto py-10">
@@ -87,7 +95,7 @@ export function LiveLobbyView({
                 {copiedCode ? (
                   <>
                     <Check
-                      className="w-4 h-4 text-[var(--color-sage)]"
+                      className="w-4 h-4 text-[var(--color-sage-text)]"
                       aria-hidden="true"
                     />
                     <span>Code Copied</span>
@@ -108,7 +116,7 @@ export function LiveLobbyView({
                 {copiedLink ? (
                   <>
                     <Check
-                      className="w-4 h-4 text-[var(--color-sage)]"
+                      className="w-4 h-4 text-[var(--color-sage-text)]"
                       aria-hidden="true"
                     />
                     <span>Invite Link Copied</span>
@@ -134,7 +142,7 @@ export function LiveLobbyView({
                   {p1.name}
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-sage)] shrink-0">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-sage-text)] shrink-0">
                 <UserCheck className="w-4 h-4" aria-hidden="true" />
                 <span>{p1.connected ? 'Ready' : 'Reconnecting'}</span>
               </span>

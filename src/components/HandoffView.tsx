@@ -1,5 +1,6 @@
 import { Lock, ArrowRight } from 'lucide-react';
-import type { TimerPreset } from '../types/game';
+import type { ThemeMode, TimerPreset } from '../types/game';
+import { ThemeToggle } from './ThemeToggle';
 
 interface HandoffViewProps {
   player1Name: string;
@@ -7,6 +8,8 @@ interface HandoffViewProps {
   filledCount: number;
   totalCategories: number;
   durationSec: TimerPreset;
+  themeMode: ThemeMode;
+  onChangeThemeMode: (mode: ThemeMode) => void;
   onStartPlayer2: () => void;
 }
 
@@ -16,23 +19,28 @@ export function HandoffView({
   filledCount,
   totalCategories,
   durationSec,
+  themeMode,
+  onChangeThemeMode,
   onStartPlayer2,
 }: HandoffViewProps) {
   return (
     <div className="min-h-screen flex flex-col justify-between px-5 sm:px-8 py-6 sm:py-8 max-w-5xl mx-auto">
-      <header className="flex items-center justify-between gap-6 pb-5 border-b border-[var(--color-hairline)]">
-        <span className="font-[family-name:var(--font-display)] font-semibold text-base sm:text-lg tracking-tight text-[var(--color-ink)] whitespace-nowrap">
+      <header className="flex items-center justify-between gap-4 pb-5 border-b border-[var(--color-hairline)]">
+        <span className="font-[family-name:var(--font-display)] font-semibold text-base sm:text-lg tracking-tight text-[var(--color-ink)] whitespace-nowrap truncate">
           Name, Place, Animal, Thing &amp; Tech
         </span>
-        <span className="text-sm text-[var(--color-slate-ink)] whitespace-nowrap">
-          Privacy Handoff
-        </span>
+        <div className="flex items-center gap-3 shrink-0">
+          <ThemeToggle themeMode={themeMode} onChange={onChangeThemeMode} />
+          <span className="hidden sm:inline text-sm text-[var(--color-slate-ink)] whitespace-nowrap">
+            Privacy Handoff
+          </span>
+        </div>
       </header>
 
       <main className="my-auto py-12">
         <div className="max-w-xl mx-auto bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-2xl shadow-[var(--shadow-sheet)] overflow-hidden text-center">
           <div className="p-8 sm:p-11 bg-gradient-to-b from-[var(--color-sage-tint)]/40 to-transparent">
-            <div className="relative w-14 h-14 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-sage-border)] shadow-[var(--shadow-tile)] flex items-center justify-center mx-auto mb-6 text-[var(--color-sage)]">
+            <div className="relative w-14 h-14 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-sage-border)] shadow-[var(--shadow-tile)] flex items-center justify-center mx-auto mb-6 text-[var(--color-sage-text)]">
               <div
                 aria-hidden="true"
                 className="absolute inset-1 rounded-xl border border-[var(--color-sage-border)]/60 bg-[var(--color-sage-tint)]/55 pointer-events-none"

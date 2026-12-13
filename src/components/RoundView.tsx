@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Clock, Volume2, VolumeX } from 'lucide-react';
-import type { CategoryMeta, PlayerAnswers, TimerPreset } from '../types/game';
+import type {
+  CategoryMeta,
+  PlayerAnswers,
+  ThemeMode,
+  TimerPreset,
+} from '../types/game';
 import {
   countFilledCategories,
   createEmptyAnswers,
@@ -8,6 +13,7 @@ import {
 } from '../utils/scoring';
 import { soundEngine } from '../utils/audio';
 import { LetterTile } from './LetterTile';
+import { ThemeToggle } from './ThemeToggle';
 
 interface RoundViewProps {
   mode: 'pass-and-play' | 'live';
@@ -22,7 +28,9 @@ interface RoundViewProps {
   durationSec: TimerPreset;
   endsAt?: number | null;
   soundEnabled: boolean;
+  themeMode: ThemeMode;
   onToggleSound: () => void;
+  onChangeThemeMode: (mode: ThemeMode) => void;
   onProgress?: (filledCount: number) => void;
   onCompleteTurn: (answers: PlayerAnswers, remainingSec: number) => void;
 }
@@ -47,7 +55,9 @@ export function RoundView({
   durationSec,
   endsAt = null,
   soundEnabled,
+  themeMode,
   onToggleSound,
+  onChangeThemeMode,
   onProgress,
   onCompleteTurn,
 }: RoundViewProps) {
@@ -179,7 +189,9 @@ export function RoundView({
             )}
           </div>
 
-          <div className="flex items-center gap-4 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            <ThemeToggle themeMode={themeMode} onChange={onChangeThemeMode} />
+
             <button
               type="button"
               onClick={onToggleSound}
@@ -232,7 +244,7 @@ export function RoundView({
 
       {isLockedInWaiting ? (
         <div className="w-full max-w-xl mx-auto my-auto bg-[var(--color-surface)] border border-[var(--color-hairline)] rounded-2xl shadow-[var(--shadow-sheet)] p-8 text-center space-y-3">
-          <div className="w-12 h-12 rounded-xl bg-[var(--color-sage-tint)] border border-[var(--color-sage-border)] flex items-center justify-center mx-auto text-[var(--color-sage)]">
+          <div className="w-12 h-12 rounded-xl bg-[var(--color-sage-tint)] border border-[var(--color-sage-border)] flex items-center justify-center mx-auto text-[var(--color-sage-text)]">
             <Clock className="w-5 h-5" aria-hidden="true" />
           </div>
           <h2 className="font-[family-name:var(--font-display)] font-bold text-2xl text-[var(--color-ink)]">
@@ -271,7 +283,7 @@ export function RoundView({
                       <span
                         className={`font-[family-name:var(--font-mono)] text-xs tabular-nums transition-colors ${
                           hasText && letterMatches
-                            ? 'text-[var(--color-sage)] font-medium'
+                            ? 'text-[var(--color-sage-text)] font-medium'
                             : 'text-[var(--color-slate-soft)]'
                         }`}
                       >
@@ -307,7 +319,7 @@ export function RoundView({
                     <div className="sm:text-right min-w-[98px]">
                       {hasText ? (
                         letterMatches ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-sage)]">
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-sage-text)]">
                             <Check className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Starts with {roundLetter}</span>
                           </span>
@@ -335,7 +347,7 @@ export function RoundView({
 
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-2 min-h-[46px] px-7 py-2.5 rounded-xl bg-[var(--color-ink)] hover:bg-[var(--color-sage)] text-white font-medium text-sm sm:text-base transition-all shadow-[0_6px_16px_-6px_rgba(27,29,32,0.35)] hover:-translate-y-[1px] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--color-sage)]"
+              className="inline-flex items-center justify-center gap-2 min-h-[46px] px-7 py-2.5 rounded-xl bg-[var(--color-ink)] text-[var(--color-surface)] hover:bg-[var(--color-sage)] hover:text-white font-medium text-sm sm:text-base transition-all shadow-[0_6px_16px_-6px_rgba(27,29,32,0.35)] hover:-translate-y-[1px] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--color-sage)]"
             >
               <Check className="w-4 h-4" aria-hidden="true" />
               <span>

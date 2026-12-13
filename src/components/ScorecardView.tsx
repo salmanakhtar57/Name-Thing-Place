@@ -21,6 +21,7 @@ import type {
   EvaluatedCell,
   ManualOverrides,
   PlayerAnswers,
+  ThemeMode,
   TimerPreset,
 } from '../types/game';
 import {
@@ -31,6 +32,7 @@ import {
 import { soundEngine } from '../utils/audio';
 import { buildTextSummary, downloadScorecardPng } from '../utils/exportScorecard';
 import { LetterTile } from './LetterTile';
+import { ThemeToggle } from './ThemeToggle';
 
 interface ScorecardViewProps {
   mode: 'pass-and-play' | 'live';
@@ -51,6 +53,8 @@ interface ScorecardViewProps {
   aiJudgeError: string | null;
   aiAvailable: boolean | null;
   soundEnabled: boolean;
+  themeMode: ThemeMode;
+  onChangeThemeMode: (mode: ThemeMode) => void;
   onAskAiReferee: () => void;
   onToggleCellOverride: (
     playerIndex: 0 | 1,
@@ -109,7 +113,7 @@ function CellButton({
   };
 
   const labelColors: Record<AnswerStatus, string> = {
-    unique: 'text-[var(--color-sage-hover)]',
+    unique: 'text-[var(--color-sage-text)]',
     shared: 'text-[var(--color-stone)]',
     invalid: 'text-[var(--color-clay)]',
   };
@@ -182,6 +186,8 @@ export function ScorecardView({
   aiJudgeError,
   aiAvailable,
   soundEnabled,
+  themeMode,
+  onChangeThemeMode,
   onAskAiReferee,
   onToggleCellOverride,
   onResetOverrides,
@@ -321,7 +327,10 @@ export function ScorecardView({
   };
 
   const handleDownloadPng = () => {
-    downloadScorecardPng(roundLetter, playerNames, summary, durationSec);
+    const isDark =
+      typeof document !== 'undefined' &&
+      document.documentElement.classList.contains('dark');
+    downloadScorecardPng(roundLetter, playerNames, summary, durationSec, isDark);
   };
 
   const handleCellClick = (
@@ -352,10 +361,13 @@ export function ScorecardView({
             </>
           )}
           <span className="whitespace-nowrap">Letter {roundLetter}</span>
-          <span aria-hidden="true">·</span>
-          <span className="whitespace-nowrap tabular-nums">
+          <span aria-hidden="true" className="hidden sm:inline">
+            ·
+          </span>
+          <span className="hidden sm:inline whitespace-nowrap tabular-nums">
             {durationSec}s round
           </span>
+          <ThemeToggle themeMode={themeMode} onChange={onChangeThemeMode} />
         </div>
       </header>
 
@@ -365,7 +377,7 @@ export function ScorecardView({
           {aiJudgeStatus === 'pending' && (
             <div className="bg-[var(--color-sage-tint)] border border-[var(--color-sage-border)] rounded-xl px-4 py-3 flex items-center gap-3 text-sm text-[var(--color-ink)]">
               <Loader2
-                className="w-4 h-4 text-[var(--color-sage)] animate-spin shrink-0"
+                className="w-4 h-4 text-[var(--color-sage-text)] animate-spin shrink-0"
                 aria-hidden="true"
               />
               <span>
@@ -410,7 +422,7 @@ export function ScorecardView({
                     {p1Name}
                   </span>
                   {isRevealed && summary.winner === 0 && (
-                    <span className="text-xs font-semibold text-[var(--color-sage)] shrink-0">
+                    <span className="text-xs font-semibold text-[var(--color-sage-text)] shrink-0">
                       Winner
                     </span>
                   )}
@@ -419,7 +431,7 @@ export function ScorecardView({
                 <div
                   className={`font-[family-name:var(--font-mono)] text-3xl sm:text-4xl font-semibold tabular-nums ${
                     isRevealed && summary.winner === 0
-                      ? 'text-[var(--color-sage)]'
+                      ? 'text-[var(--color-sage-text)]'
                       : 'text-[var(--color-ink)]'
                   }`}
                 >
@@ -456,7 +468,7 @@ export function ScorecardView({
                     {p2Name}
                   </span>
                   {isRevealed && summary.winner === 1 && (
-                    <span className="text-xs font-semibold text-[var(--color-sage)] shrink-0">
+                    <span className="text-xs font-semibold text-[var(--color-sage-text)] shrink-0">
                       Winner
                     </span>
                   )}
@@ -465,7 +477,7 @@ export function ScorecardView({
                 <div
                   className={`font-[family-name:var(--font-mono)] text-3xl sm:text-4xl font-semibold tabular-nums ${
                     isRevealed && summary.winner === 1
-                      ? 'text-[var(--color-sage)]'
+                      ? 'text-[var(--color-sage-text)]'
                       : 'text-[var(--color-ink)]'
                   }`}
                 >
@@ -632,7 +644,7 @@ export function ScorecardView({
                   <button
                     type="button"
                     onClick={onResetOverrides}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-sage-hover)] hover:underline cursor-pointer rounded px-1 py-0.5"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-sage-text)] hover:underline cursor-pointer rounded px-1 py-0.5"
                   >
                     <RotateCcw className="w-3 h-3" aria-hidden="true" />
                     <span>Reset to auto-score</span>
@@ -650,7 +662,7 @@ export function ScorecardView({
                       className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-surface)] hover:border-[var(--color-sage)] text-sm font-medium text-[var(--color-ink)] transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-sage)]"
                     >
                       <Sparkles
-                        className="w-4 h-4 text-[var(--color-sage)]"
+                        className="w-4 h-4 text-[var(--color-sage-text)]"
                         aria-hidden="true"
                       />
                       <span>Ask AI Referee</span>
@@ -665,7 +677,7 @@ export function ScorecardView({
                   {copied ? (
                     <>
                       <Check
-                        className="w-4 h-4 text-[var(--color-sage)]"
+                        className="w-4 h-4 text-[var(--color-sage-text)]"
                         aria-hidden="true"
                       />
                       <span>Copied</span>

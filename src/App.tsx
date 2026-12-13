@@ -8,6 +8,7 @@ import type {
   LiveRoomState,
   ManualOverrides,
   PlayerAnswers,
+  ThemeMode,
 } from './types/game';
 import {
   BUILTIN_CATEGORIES,
@@ -55,6 +56,7 @@ const DEFAULT_CONFIG: GameConfig = {
   selectedCategoryIds: [...DEFAULT_CATEGORY_IDS],
   customCategories: [],
   soundEnabled: true,
+  themeMode: 'system',
 };
 
 function loadInitialConfig(): GameConfig {
@@ -101,6 +103,12 @@ function loadInitialConfig(): GameConfig {
         : [],
       soundEnabled:
         typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
+      themeMode:
+        parsed.themeMode === 'light' ||
+        parsed.themeMode === 'dark' ||
+        parsed.themeMode === 'system'
+          ? parsed.themeMode
+          : 'system',
     };
   } catch {
     return DEFAULT_CONFIG;
@@ -167,6 +175,23 @@ export default function App() {
       // Ignore storage quota errors
     }
   }, [config]);
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const applyTheme = () => {
+      const isDark =
+        config.themeMode === 'dark' ||
+        (config.themeMode === 'system' && media.matches);
+      document.documentElement.classList.toggle('dark', isDark);
+      document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+    };
+
+    applyTheme();
+    if (config.themeMode !== 'system') return;
+
+    media.addEventListener('change', applyTheme);
+    return () => media.removeEventListener('change', applyTheme);
+  }, [config.themeMode]);
 
   const refreshCapabilities = useCallback(async () => {
     try {
@@ -726,6 +751,10 @@ export default function App() {
     setConfig((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
   }, []);
 
+  const handleThemeModeChange = useCallback((themeMode: ThemeMode) => {
+    setConfig((prev) => ({ ...prev, themeMode }));
+  }, []);
+
   const liveCategories = useMemo(
     () => (liveRoom ? specsToMetas(liveRoom.settings.categories) : []),
     [liveRoom]
@@ -770,7 +799,9 @@ export default function App() {
               categories={activeCategories}
               durationSec={config.durationSec}
               soundEnabled={config.soundEnabled}
+              themeMode={config.themeMode}
               onToggleSound={handleToggleSound}
+              onChangeThemeMode={handleThemeModeChange}
               onCompleteTurn={handleCompleteP1}
             />
           )}
@@ -782,6 +813,8 @@ export default function App() {
               filledCount={countFilledCategories(p1Answers, activeCategories)}
               totalCategories={activeCategories.length}
               durationSec={config.durationSec}
+              themeMode={config.themeMode}
+              onChangeThemeMode={handleThemeModeChange}
               onStartPlayer2={handleStartP2}
             />
           )}
@@ -796,7 +829,9 @@ export default function App() {
               categories={activeCategories}
               durationSec={config.durationSec}
               soundEnabled={config.soundEnabled}
+              themeMode={config.themeMode}
               onToggleSound={handleToggleSound}
+              onChangeThemeMode={handleThemeModeChange}
               onCompleteTurn={handleCompleteP2}
             />
           )}
@@ -819,6 +854,8 @@ export default function App() {
               aiJudgeError={aiJudgeError}
               aiAvailable={aiAvailable}
               soundEnabled={config.soundEnabled}
+              themeMode={config.themeMode}
+              onChangeThemeMode={handleThemeModeChange}
               onAskAiReferee={handleAskAiReferee}
               onToggleCellOverride={handleToggleCellOverride}
               onResetOverrides={handleResetOverrides}
@@ -831,6 +868,8 @@ export default function App() {
             <LiveLobbyView
               room={liveRoom}
               errorMessage={liveError}
+              themeMode={config.themeMode}
+              onChangeThemeMode={handleThemeModeChange}
               onStartRound={() => sendLiveAction({ type: 'round:start' })}
               onLeaveRoom={handleLeaveLiveRoom}
             />
@@ -863,7 +902,9 @@ export default function App() {
               durationSec={liveRoom.settings.durationSec}
               endsAt={liveRoom.endsAt}
               soundEnabled={config.soundEnabled}
+              themeMode={config.themeMode}
               onToggleSound={handleToggleSound}
+              onChangeThemeMode={handleThemeModeChange}
               onProgress={(filledCount) =>
                 sendLiveAction({ type: 'round:progress', filledCount })
               }
@@ -897,6 +938,8 @@ export default function App() {
               aiJudgeError={liveRoom.aiJudgeError}
               aiAvailable={aiAvailable}
               soundEnabled={config.soundEnabled}
+              themeMode={config.themeMode}
+              onChangeThemeMode={handleThemeModeChange}
               onAskAiReferee={handleAskAiReferee}
               onToggleCellOverride={handleToggleCellOverride}
               onResetOverrides={handleResetOverrides}
