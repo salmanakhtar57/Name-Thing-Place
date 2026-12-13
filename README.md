@@ -72,11 +72,11 @@ npm start
 
 ## Deploying to Netlify
 
-The repository includes [`netlify.toml`](./netlify.toml) and Netlify Functions ([`netlify/functions/health.ts`](./netlify/functions/health.ts) and [`netlify/functions/judge.ts`](./netlify/functions/judge.ts)) so the app builds and runs on Netlify:
+The repository includes [`netlify.toml`](./netlify.toml) and Netlify Functions ([`netlify/functions/health.ts`](./netlify/functions/health.ts), [`netlify/functions/room.ts`](./netlify/functions/room.ts), and [`netlify/functions/judge.ts`](./netlify/functions/judge.ts)) so **all game modes** work on Netlify:
 
-- **Works out of the box:** **Pass & Play (1 Device)**, custom categories, row-by-row reveal, PNG export, and **Ask AI Referee** (via `/api/judge`).
+- **Works out of the box:** **Pass & Play (1 Device)**, **Same Time (2 Devices)** (synced via Netlify Blobs and `/api/room`), custom categories, row-by-row reveal, PNG export, and **Ask AI Referee** (`/api/judge`).
 - **Optional AI Referee setup:** Add `GEMINI_API_KEY` in **Netlify Site settings → Environment variables**.
-- **Same Time (2 Devices):** Because Netlify serves static files and stateless functions rather than persistent WebSockets, 2-device live rooms require running `server.ts` on a persistent Node host (such as Google Cloud Run) and setting `VITE_LIVE_SERVER_URL` in Netlify to that server's HTTPS URL.
+- **Optional external WebSocket backend:** Set `VITE_LIVE_SERVER_URL` in Netlify if you prefer routing live 2-device rooms to a persistent Node `server.ts` instance (e.g., on Google Cloud Run) instead of Netlify Blobs polling.
 
 ---
 
@@ -84,5 +84,5 @@ The repository includes [`netlify.toml`](./netlify.toml) and Netlify Functions (
 
 - **Frontend:** React 19, TypeScript, Tailwind CSS v4, Motion, Lucide Icons
 - **Backend & Real-Time:** Express, WebSockets (`ws`)
-- **Serverless (Netlify):** Netlify Functions (`/api/health`, `/api/judge`)
+- **Serverless (Netlify):** Netlify Functions & Netlify Blobs (`/api/health`, `/api/room`, `/api/judge`)
 - **Optional AI Referee:** `@google/genai` (`gemini-4-hydrogen`) via server-side `/api/judge`

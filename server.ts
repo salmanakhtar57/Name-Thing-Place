@@ -416,6 +416,7 @@ async function startServer() {
       ok: true,
       aiAvailable: Boolean(process.env.GEMINI_API_KEY?.trim()),
       liveRooms: true,
+      liveTransport: 'ws',
     });
   });
 

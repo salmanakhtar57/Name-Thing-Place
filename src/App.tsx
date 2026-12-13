@@ -125,6 +125,7 @@ export default function App() {
   const [liveRoomsAvailable, setLiveRoomsAvailable] = useState<boolean | null>(
     LIVE_SERVER_URL ? true : null
   );
+  const [liveTransport, setLiveTransport] = useState<'ws' | 'poll'>('ws');
 
   // Pass-and-play state
   const [roundNumber, setRoundNumber] = useState<number>(1);
@@ -147,6 +148,11 @@ export default function App() {
 
   const wsRef = useRef<WebSocket | null>(null);
   const clientTokenRef = useRef<string | null>(null);
+  const activeRoomCodeRef = useRef<string | null>(null);
+  const liveTransportRef = useRef<'ws' | 'poll'>('ws');
+  const liveMutationSeqRef = useRef<number>(0);
+  const pollInFlightRef = useRef<boolean>(false);
+  const aiPollLockRef = useRef<boolean>(false);
   const prevLivePhaseRef = useRef<string | null>(null);
   const soundEnabledRef = useRef<boolean>(config.soundEnabled);
 
@@ -162,22 +168,42 @@ export default function App() {
     }
   }, [config]);
 
-  useEffect(() => {
-    fetch('/api/health')
-      .then((res) =>
-        res.ok ? res.json() : Promise.reject(new Error('Health check failed'))
-      )
-      .then((data: { aiAvailable?: boolean; liveRooms?: boolean }) => {
-        setAiAvailable(Boolean(data.aiAvailable));
-        setLiveRoomsAvailable(
-          LIVE_SERVER_URL ? true : data.liveRooms !== false
-        );
-      })
-      .catch(() => {
-        setAiAvailable(false);
-        setLiveRoomsAvailable(Boolean(LIVE_SERVER_URL));
-      });
+  const refreshCapabilities = useCallback(async () => {
+    try {
+      const res = await fetch('/api/health');
+      if (!res.ok) throw new Error('Health check failed');
+      const data = (await res.json()) as {
+        aiAvailable?: boolean;
+        liveRooms?: boolean;
+        liveTransport?: 'ws' | 'poll';
+      };
+      setAiAvailable(Boolean(data.aiAvailable));
+      if (LIVE_SERVER_URL) {
+        setLiveTransport('ws');
+        liveTransportRef.current = 'ws';
+        setLiveRoomsAvailable(true);
+        return { available: true, transport: 'ws' as const };
+      }
+      const transport: 'ws' | 'poll' =
+        data.liveTransport === 'poll' ? 'poll' : 'ws';
+      const available = data.liveRooms !== false;
+      setLiveTransport(transport);
+      liveTransportRef.current = transport;
+      setLiveRoomsAvailable(available);
+      return { available, transport };
+    } catch {
+      setAiAvailable(false);
+      const available = Boolean(LIVE_SERVER_URL);
+      setLiveTransport('ws');
+      liveTransportRef.current = 'ws';
+      setLiveRoomsAvailable(available);
+      return { available, transport: 'ws' as const };
+    }
   }, []);
+
+  useEffect(() => {
+    void refreshCapabilities();
+  }, [refreshCapabilities]);
 
   const activeCategories = useMemo(
     () =>
@@ -200,16 +226,94 @@ export default function App() {
     };
   }, []);
 
-  const connectWebSocket = useCallback(
-    (onOpenSend: (ws: WebSocket) => void) => {
-      if (liveRoomsAvailable === false) {
-        setIsConnectingLive(false);
-        setLiveError(
-          'Same Time (2 Devices) requires a live WebSocket server. Use Pass & Play on this host or configure VITE_LIVE_SERVER_URL.'
-        );
-        return;
+  const applyLiveRoomState = useCallback(
+    (nextState: LiveRoomState, clientToken?: string) => {
+      if (clientToken) {
+        clientTokenRef.current = clientToken;
+      }
+      activeRoomCodeRef.current = nextState.code;
+      setLiveRoom(nextState);
+      setLiveError(null);
+
+      if (prevLivePhaseRef.current !== nextState.phase) {
+        if (nextState.phase === 'PLAYING') {
+          soundEngine.playRoundStart(soundEnabledRef.current);
+        } else if (nextState.phase === 'REVEAL') {
+          soundEngine.playReveal(soundEnabledRef.current);
+        }
+        prevLivePhaseRef.current = nextState.phase;
       }
 
+      if (nextState.phase === 'LOBBY') {
+        setPhase('LIVE_LOBBY');
+      } else if (nextState.phase === 'PLAYING') {
+        setPhase('LIVE_ROUND');
+      } else if (nextState.phase === 'REVEAL') {
+        setPhase('LIVE_REVEAL');
+      }
+    },
+    []
+  );
+
+  const postPollRoomAction = useCallback(
+    async (
+      payload: Record<string, unknown>,
+      options?: { silent?: boolean; manageConnecting?: boolean }
+    ) => {
+      const seq = ++liveMutationSeqRef.current;
+      if (options?.manageConnecting) {
+        setIsConnectingLive(true);
+        setLiveError(null);
+      }
+
+      try {
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
+        if (clientTokenRef.current) {
+          headers['x-client-token'] = clientTokenRef.current;
+        }
+
+        const res = await fetch('/api/room', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            ...payload,
+            roomCode: payload.roomCode ?? activeRoomCodeRef.current,
+            clientToken: payload.clientToken ?? clientTokenRef.current,
+          }),
+        });
+        const data = (await res.json()) as {
+          state?: LiveRoomState;
+          clientToken?: string;
+          error?: string;
+        };
+        if (!res.ok) {
+          if (!options?.silent) {
+            setLiveError(data.error ?? 'Could not sync live room.');
+          }
+          return null;
+        }
+        if (data.state && seq === liveMutationSeqRef.current) {
+          applyLiveRoomState(data.state, data.clientToken);
+        }
+        return data.state ?? null;
+      } catch {
+        if (!options?.silent) {
+          setLiveError('Could not connect to live game server.');
+        }
+        return null;
+      } finally {
+        if (options?.manageConnecting) {
+          setIsConnectingLive(false);
+        }
+      }
+    },
+    [applyLiveRoomState]
+  );
+
+  const connectWebSocket = useCallback(
+    (onOpenSend: (ws: WebSocket) => void) => {
       wsRef.current?.close();
       setIsConnectingLive(true);
       setLiveError(null);
@@ -238,29 +342,7 @@ export default function App() {
           }
 
           if (msg.type === 'room:state' && msg.state) {
-            if (msg.clientToken) {
-              clientTokenRef.current = msg.clientToken;
-            }
-            const nextState = msg.state;
-            setLiveRoom(nextState);
-            setLiveError(null);
-
-            if (prevLivePhaseRef.current !== nextState.phase) {
-              if (nextState.phase === 'PLAYING') {
-                soundEngine.playRoundStart(soundEnabledRef.current);
-              } else if (nextState.phase === 'REVEAL') {
-                soundEngine.playReveal(soundEnabledRef.current);
-              }
-              prevLivePhaseRef.current = nextState.phase;
-            }
-
-            if (nextState.phase === 'LOBBY') {
-              setPhase('LIVE_LOBBY');
-            } else if (nextState.phase === 'PLAYING') {
-              setPhase('LIVE_ROUND');
-            } else if (nextState.phase === 'REVEAL') {
-              setPhase('LIVE_REVEAL');
-            }
+            applyLiveRoomState(msg.state, msg.clientToken);
           }
         } catch {
           // Ignore malformed frame
@@ -276,28 +358,152 @@ export default function App() {
         setIsConnectingLive(false);
       };
     },
-    [liveRoomsAvailable]
+    [applyLiveRoomState]
+  );
+
+  // Poll Netlify Blobs room state while inside a poll-based live room
+  useEffect(() => {
+    const isLivePhase =
+      phase === 'LIVE_LOBBY' ||
+      phase === 'LIVE_ROUND' ||
+      phase === 'LIVE_REVEAL';
+    const roomCode = liveRoom?.code;
+    if (!isLivePhase || liveTransport !== 'poll' || !roomCode) {
+      return;
+    }
+
+    let cancelled = false;
+    const pollNow = async () => {
+      if (cancelled || pollInFlightRef.current || aiPollLockRef.current) return;
+      const token = clientTokenRef.current;
+      if (!token) return;
+
+      const startSeq = liveMutationSeqRef.current;
+      pollInFlightRef.current = true;
+      try {
+        const res = await fetch(
+          `/api/room?code=${encodeURIComponent(roomCode)}`,
+          {
+            headers: { 'x-client-token': token },
+          }
+        );
+        if (!res.ok) {
+          if (res.status === 404 && !cancelled) {
+            setLiveError('Room expired. Please create or join a new room.');
+          }
+          return;
+        }
+        const data = (await res.json()) as { state?: LiveRoomState };
+        if (
+          !cancelled &&
+          data.state &&
+          liveMutationSeqRef.current === startSeq &&
+          activeRoomCodeRef.current === roomCode
+        ) {
+          applyLiveRoomState(data.state);
+        }
+      } catch {
+        // Transient network hiccup; retry on next poll tick
+      } finally {
+        pollInFlightRef.current = false;
+      }
+    };
+
+    const intervalMs = phase === 'LIVE_REVEAL' ? 2000 : 1400;
+    const interval = window.setInterval(() => {
+      void pollNow();
+    }, intervalMs);
+
+    let expireTimer: number | undefined;
+    if (phase === 'LIVE_ROUND' && liveRoom?.endsAt) {
+      const delay = Math.max(400, liveRoom.endsAt + 2700 - Date.now());
+      expireTimer = window.setTimeout(() => {
+        void pollNow();
+      }, delay);
+    }
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      if (expireTimer !== undefined) {
+        window.clearTimeout(expireTimer);
+      }
+    };
+  }, [applyLiveRoomState, liveRoom?.code, liveRoom?.endsAt, liveTransport, phase]);
+
+  const sendLiveAction = useCallback(
+    (payload: Record<string, unknown> & { type: string }) => {
+      if (liveTransportRef.current === 'poll') {
+        if (payload.type === 'score:ask_ai') {
+          aiPollLockRef.current = true;
+          setLiveRoom((prev) =>
+            prev
+              ? { ...prev, aiJudgeStatus: 'pending', aiJudgeError: null }
+              : prev
+          );
+          void postPollRoomAction({ action: payload.type }).finally(() => {
+            aiPollLockRef.current = false;
+          });
+          return;
+        }
+        void postPollRoomAction(
+          { ...payload, action: payload.type },
+          { silent: payload.type === 'round:progress' }
+        );
+        return;
+      }
+
+      wsRef.current?.send(JSON.stringify(payload));
+    },
+    [postPollRoomAction]
   );
 
   const handleCreateLiveRoom = useCallback(
-    (hostName: string) => {
+    async (hostName: string) => {
+      const capability =
+        liveRoomsAvailable === null
+          ? await refreshCapabilities()
+          : {
+              available: liveRoomsAvailable,
+              transport: liveTransportRef.current,
+            };
+
+      if (!capability.available) {
+        setLiveError(
+          'Same Time (2 Devices) is unavailable on this host. Use Pass & Play or configure VITE_LIVE_SERVER_URL.'
+        );
+        return;
+      }
+
       const specs = activeCategories.map((c) => ({
         id: c.id,
         title: c.title,
         cue: c.cue,
       }));
+      const settings = {
+        durationSec: config.durationSec,
+        letterPool: config.letterPool,
+        categories: specs.length > 0 ? specs : BUILTIN_CATEGORIES.slice(0, 5),
+      };
+
+      if (capability.transport === 'poll') {
+        await postPollRoomAction(
+          {
+            action: 'room:create',
+            playerName: hostName,
+            settings,
+          },
+          { manageConnecting: true }
+        );
+        return;
+      }
 
       connectWebSocket((ws) => {
         ws.send(
           JSON.stringify({
             type: 'room:create',
             playerName: hostName,
-            settings: {
-              durationSec: config.durationSec,
-              letterPool: config.letterPool,
-              categories:
-                specs.length > 0 ? specs : BUILTIN_CATEGORIES.slice(0, 5),
-            },
+            settings,
           })
         );
       });
@@ -307,11 +513,42 @@ export default function App() {
       config.durationSec,
       config.letterPool,
       connectWebSocket,
+      liveRoomsAvailable,
+      postPollRoomAction,
+      refreshCapabilities,
     ]
   );
 
   const handleJoinLiveRoom = useCallback(
-    (roomCode: string, guestName: string) => {
+    async (roomCode: string, guestName: string) => {
+      const capability =
+        liveRoomsAvailable === null
+          ? await refreshCapabilities()
+          : {
+              available: liveRoomsAvailable,
+              transport: liveTransportRef.current,
+            };
+
+      if (!capability.available) {
+        setLiveError(
+          'Same Time (2 Devices) is unavailable on this host. Use Pass & Play or configure VITE_LIVE_SERVER_URL.'
+        );
+        return;
+      }
+
+      if (capability.transport === 'poll') {
+        await postPollRoomAction(
+          {
+            action: 'room:join',
+            roomCode,
+            playerName: guestName,
+            clientToken: clientTokenRef.current,
+          },
+          { manageConnecting: true }
+        );
+        return;
+      }
+
       connectWebSocket((ws) => {
         ws.send(
           JSON.stringify({
@@ -323,13 +560,37 @@ export default function App() {
         );
       });
     },
-    [connectWebSocket]
+    [
+      connectWebSocket,
+      liveRoomsAvailable,
+      postPollRoomAction,
+      refreshCapabilities,
+    ]
   );
 
   const handleLeaveLiveRoom = useCallback(() => {
+    const code = activeRoomCodeRef.current;
+    const token = clientTokenRef.current;
+    if (liveTransportRef.current === 'poll' && code && token) {
+      liveMutationSeqRef.current += 1;
+      void fetch('/api/room', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-client-token': token,
+        },
+        body: JSON.stringify({
+          action: 'room:leave',
+          roomCode: code,
+          clientToken: token,
+        }),
+      }).catch(() => {});
+    }
+
     wsRef.current?.close();
     wsRef.current = null;
     clientTokenRef.current = null;
+    activeRoomCodeRef.current = null;
     prevLivePhaseRef.current = null;
     setLiveRoom(null);
     setLiveError(null);
@@ -380,7 +641,7 @@ export default function App() {
 
   const handleAskAiReferee = useCallback(async () => {
     if (phase === 'LIVE_REVEAL') {
-      wsRef.current?.send(JSON.stringify({ type: 'score:ask_ai' }));
+      sendLiveAction({ type: 'score:ask_ai' });
       return;
     }
     if (aiJudgeStatus === 'pending') return;
@@ -429,19 +690,18 @@ export default function App() {
     p2Answers,
     phase,
     roundLetter,
+    sendLiveAction,
   ]);
 
   const handleToggleCellOverride = useCallback(
     (playerIndex: 0 | 1, categoryId: string, nextStatus: AnswerStatus) => {
       if (phase === 'LIVE_REVEAL') {
-        wsRef.current?.send(
-          JSON.stringify({
-            type: 'score:override',
-            playerIndex,
-            categoryId,
-            status: nextStatus,
-          })
-        );
+        sendLiveAction({
+          type: 'score:override',
+          playerIndex,
+          categoryId,
+          status: nextStatus,
+        });
         return;
       }
 
@@ -451,16 +711,16 @@ export default function App() {
         [key]: nextStatus,
       }));
     },
-    [phase]
+    [phase, sendLiveAction]
   );
 
   const handleResetOverrides = useCallback(() => {
     if (phase === 'LIVE_REVEAL') {
-      wsRef.current?.send(JSON.stringify({ type: 'score:reset_overrides' }));
+      sendLiveAction({ type: 'score:reset_overrides' });
       return;
     }
     setOverrides({});
-  }, [phase]);
+  }, [phase, sendLiveAction]);
 
   const handleToggleSound = useCallback(() => {
     setConfig((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
@@ -571,9 +831,7 @@ export default function App() {
             <LiveLobbyView
               room={liveRoom}
               errorMessage={liveError}
-              onStartRound={() =>
-                wsRef.current?.send(JSON.stringify({ type: 'round:start' }))
-              }
+              onStartRound={() => sendLiveAction({ type: 'round:start' })}
               onLeaveRoom={handleLeaveLiveRoom}
             />
           )}
@@ -607,15 +865,11 @@ export default function App() {
               soundEnabled={config.soundEnabled}
               onToggleSound={handleToggleSound}
               onProgress={(filledCount) =>
-                wsRef.current?.send(
-                  JSON.stringify({ type: 'round:progress', filledCount })
-                )
+                sendLiveAction({ type: 'round:progress', filledCount })
               }
               onCompleteTurn={(answers) => {
                 soundEngine.playTurnLock(config.soundEnabled);
-                wsRef.current?.send(
-                  JSON.stringify({ type: 'round:submit', answers })
-                );
+                sendLiveAction({ type: 'round:submit', answers });
               }}
             />
           )}
@@ -646,9 +900,7 @@ export default function App() {
               onAskAiReferee={handleAskAiReferee}
               onToggleCellOverride={handleToggleCellOverride}
               onResetOverrides={handleResetOverrides}
-              onPlayAgain={() =>
-                wsRef.current?.send(JSON.stringify({ type: 'round:start' }))
-              }
+              onPlayAgain={() => sendLiveAction({ type: 'round:start' })}
               onBackToSetup={handleLeaveLiveRoom}
             />
           )}
