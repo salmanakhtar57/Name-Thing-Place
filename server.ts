@@ -411,9 +411,11 @@ async function startServer() {
   app.use(express.json({ limit: '64kb' }));
 
   app.get('/api/health', (_req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
     res.json({
       ok: true,
       aiAvailable: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      liveRooms: true,
     });
   });
 

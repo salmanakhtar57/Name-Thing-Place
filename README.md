@@ -70,8 +70,19 @@ npm start
 
 ---
 
+## Deploying to Netlify
+
+The repository includes [`netlify.toml`](./netlify.toml) and Netlify Functions ([`netlify/functions/health.ts`](./netlify/functions/health.ts) and [`netlify/functions/judge.ts`](./netlify/functions/judge.ts)) so the app builds and runs on Netlify:
+
+- **Works out of the box:** **Pass & Play (1 Device)**, custom categories, row-by-row reveal, PNG export, and **Ask AI Referee** (via `/api/judge`).
+- **Optional AI Referee setup:** Add `GEMINI_API_KEY` in **Netlify Site settings → Environment variables**.
+- **Same Time (2 Devices):** Because Netlify serves static files and stateless functions rather than persistent WebSockets, 2-device live rooms require running `server.ts` on a persistent Node host (such as Google Cloud Run) and setting `VITE_LIVE_SERVER_URL` in Netlify to that server's HTTPS URL.
+
+---
+
 ## Tech Stack
 
 - **Frontend:** React 19, TypeScript, Tailwind CSS v4, Motion, Lucide Icons
 - **Backend & Real-Time:** Express, WebSockets (`ws`)
+- **Serverless (Netlify):** Netlify Functions (`/api/health`, `/api/judge`)
 - **Optional AI Referee:** `@google/genai` (`gemini-4-hydrogen`) via server-side `/api/judge`

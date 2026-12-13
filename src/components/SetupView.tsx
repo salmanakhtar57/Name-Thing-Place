@@ -27,6 +27,7 @@ import { LetterTile } from './LetterTile';
 interface SetupViewProps {
   config: GameConfig;
   initialRoomCode?: string;
+  liveRoomsAvailable?: boolean | null;
   liveError?: string | null;
   isConnectingLive?: boolean;
   onUpdateConfig: (next: GameConfig) => void;
@@ -41,6 +42,7 @@ const SPECIMEN_LETTERS = ['K', 'S', 'M', 'T', 'A'];
 export function SetupView({
   config,
   initialRoomCode = '',
+  liveRoomsAvailable = null,
   liveError = null,
   isConnectingLive = false,
   onUpdateConfig,
@@ -48,6 +50,7 @@ export function SetupView({
   onCreateLiveRoom,
   onJoinLiveRoom,
 }: SetupViewProps) {
+  const liveRoomsDisabled = liveRoomsAvailable === false;
   const [customInput, setCustomInput] = useState('');
   const [joinCode, setJoinCode] = useState(initialRoomCode);
   const [liveTab, setLiveTab] = useState<'create' | 'join'>(
@@ -288,7 +291,33 @@ export function SetupView({
 
             {/* Live Room Create vs Join Bar */}
             {config.playMode === 'live-room' && (
-              <div className="px-6 pt-5 pb-1 flex items-center gap-3">
+              <div className="px-6 pt-5 pb-1 space-y-4">
+                {liveRoomsDisabled && (
+                  <div className="p-4 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <p className="text-sm font-medium text-[var(--color-ink)]">
+                        Live 2-device rooms aren&apos;t available on static hosting
+                      </p>
+                      <p className="text-xs text-[var(--color-slate-ink)] leading-relaxed">
+                        Pass &amp; Play (1 Device) and Ask AI Referee work here
+                        right away. Live rooms require a persistent WebSocket
+                        server or{' '}
+                        <code className="font-[family-name:var(--font-mono)] text-[11px] bg-[var(--color-surface-muted)] px-1 py-0.5 rounded">
+                          VITE_LIVE_SERVER_URL
+                        </code>
+                        .
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handlePlayModeChange('pass-and-play')}
+                      className="inline-flex items-center justify-center px-3.5 py-2 rounded-lg bg-[var(--color-sage)] hover:bg-[var(--color-sage-hover)] text-white text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                    >
+                      Use Pass &amp; Play
+                    </button>
+                  </div>
+                )}
+
                 <div className="inline-flex p-1 bg-[var(--color-surface-muted)] rounded-lg gap-1">
                   <button
                     type="button"
@@ -367,7 +396,11 @@ export function SetupView({
                   </span>
                   <button
                     type="submit"
-                    disabled={isConnectingLive || joinCode.trim().length < 4}
+                    disabled={
+                      liveRoomsDisabled ||
+                      isConnectingLive ||
+                      joinCode.trim().length < 4
+                    }
                     className="inline-flex items-center justify-center gap-2.5 min-h-[46px] px-7 py-2.5 rounded-xl bg-[var(--color-sage)] hover:bg-[var(--color-sage-hover)] disabled:opacity-50 text-white font-medium text-base transition-all shadow-[0_6px_16px_-6px_rgba(88,116,99,0.5)] hover:-translate-y-[1px] cursor-pointer"
                   >
                     <span>{isConnectingLive ? 'Joining...' : 'Join Room'}</span>
@@ -642,7 +675,10 @@ export function SetupView({
 
                   <button
                     type="submit"
-                    disabled={isConnectingLive}
+                    disabled={
+                      config.playMode === 'live-room' &&
+                      (liveRoomsDisabled || isConnectingLive)
+                    }
                     className="group inline-flex items-center justify-center gap-2.5 min-h-[46px] px-7 py-2.5 rounded-xl bg-[var(--color-sage)] hover:bg-[var(--color-sage-hover)] disabled:opacity-60 text-white font-medium text-base transition-all shadow-[0_6px_16px_-6px_rgba(88,116,99,0.55)] hover:-translate-y-[1px] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--color-sage)]"
                   >
                     <span>

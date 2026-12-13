@@ -27,6 +27,25 @@ import { ScorecardView } from './components/ScorecardView';
 import { LiveLobbyView } from './components/LiveLobbyView';
 
 const STORAGE_KEY = 'npat_tech_config_v2';
+const LIVE_SERVER_URL =
+  (import.meta.env.VITE_LIVE_SERVER_URL as string | undefined)
+    ?.trim()
+    .replace(/\/+$/, '') || '';
+
+function buildLiveWebSocketUrl(): string {
+  if (LIVE_SERVER_URL) {
+    try {
+      const parsed = new URL(LIVE_SERVER_URL);
+      const wsProtocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+      const basePath = parsed.pathname.replace(/\/+$/, '');
+      return `${wsProtocol}//${parsed.host}${basePath}/ws`;
+    } catch {
+      // Fall through to same-origin WebSocket URL if env var is malformed
+    }
+  }
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${protocol}//${window.location.host}/ws`;
+}
 
 const DEFAULT_CONFIG: GameConfig = {
   playMode: 'pass-and-play',
@@ -103,6 +122,9 @@ export default function App() {
   const [initialRoomCode] = useState<string>(() => getInitialRoomCode());
   const [phase, setPhase] = useState<GamePhase>('SETUP');
   const [aiAvailable, setAiAvailable] = useState<boolean | null>(null);
+  const [liveRoomsAvailable, setLiveRoomsAvailable] = useState<boolean | null>(
+    LIVE_SERVER_URL ? true : null
+  );
 
   // Pass-and-play state
   const [roundNumber, setRoundNumber] = useState<number>(1);
@@ -142,12 +164,18 @@ export default function App() {
 
   useEffect(() => {
     fetch('/api/health')
-      .then((res) => res.json())
-      .then((data: { aiAvailable?: boolean }) => {
+      .then((res) =>
+        res.ok ? res.json() : Promise.reject(new Error('Health check failed'))
+      )
+      .then((data: { aiAvailable?: boolean; liveRooms?: boolean }) => {
         setAiAvailable(Boolean(data.aiAvailable));
+        setLiveRoomsAvailable(
+          LIVE_SERVER_URL ? true : data.liveRooms !== false
+        );
       })
       .catch(() => {
         setAiAvailable(false);
+        setLiveRoomsAvailable(Boolean(LIVE_SERVER_URL));
       });
   }, []);
 
@@ -174,12 +202,19 @@ export default function App() {
 
   const connectWebSocket = useCallback(
     (onOpenSend: (ws: WebSocket) => void) => {
+      if (liveRoomsAvailable === false) {
+        setIsConnectingLive(false);
+        setLiveError(
+          'Same Time (2 Devices) requires a live WebSocket server. Use Pass & Play on this host or configure VITE_LIVE_SERVER_URL.'
+        );
+        return;
+      }
+
       wsRef.current?.close();
       setIsConnectingLive(true);
       setLiveError(null);
 
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+      const ws = new WebSocket(buildLiveWebSocketUrl());
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -241,7 +276,7 @@ export default function App() {
         setIsConnectingLive(false);
       };
     },
-    []
+    [liveRoomsAvailable]
   );
 
   const handleCreateLiveRoom = useCallback(
@@ -455,6 +490,7 @@ export default function App() {
             <SetupView
               config={config}
               initialRoomCode={initialRoomCode}
+              liveRoomsAvailable={liveRoomsAvailable}
               liveError={liveError}
               isConnectingLive={isConnectingLive}
               onUpdateConfig={setConfig}
